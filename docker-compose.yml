@@ -36,5 +36,131 @@ services:
       - picoclaw-workspace:/root/.picoclaw/workspace
     command: ["gateway"]
 
+  # ─────────────────────────────────────────────
+  # Demo stack (mock-only, no external network)
+  #   docker compose --profile demo up -d
+  #   docker compose --profile demo run --rm picoclaw-agent-demo -m "Hello"
+  # ─────────────────────────────────────────────
+
+  mock-openrouter:
+    build:
+      context: ./mock_openrouter
+    container_name: mock-openrouter
+    profiles:
+      - demo
+    networks:
+      - demo_net
+    volumes:
+      - mock-logs:/var/log/mock
+    expose:
+      - "8080"
+
+  picoclaw-agent-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: picoclaw-agent-demo
+    profiles:
+      - demo-agent
+    environment:
+      - PICOCLAW_LOCKDOWN=1
+    networks:
+      - demo_net
+    volumes:
+      - ./config/config.mock.json:/root/.picoclaw/config.json:ro
+      - picoclaw-workspace:/root/.picoclaw/workspace
+    entrypoint: ["picoclaw", "agent"]
+    stdin_open: true
+    tty: true
+
+  picoclaw-gateway-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: picoclaw-gateway-demo
+    profiles:
+      - demo
+    environment:
+      - PICOCLAW_LOCKDOWN=1
+    networks:
+      - demo_net
+    volumes:
+      - ./config/config.mock.json:/root/.picoclaw/config.json:ro
+      - picoclaw-workspace:/root/.picoclaw/workspace
+    command: ["gateway"]
+    ports:
+      - "18790:18790"
+
+  loki:
+    image: grafana/loki:3.0.0
+    container_name: picoclaw_loki
+    profiles:
+      - demo
+    networks:
+      - demo_net
+      - ui_net
+    command: -config.file=/etc/loki/local-config.yml
+    volumes:
+      - ./monitoring/loki/local-config.yml:/etc/loki/local-config.yml:ro
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    container_name: picoclaw_promtail
+    profiles:
+      - demo
+    networks:
+      - demo_net
+      - ui_net
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./monitoring/promtail/config.yml:/etc/promtail/config.yml:ro
+      - mock-logs:/var/log/mock:ro
+    depends_on:
+      - loki
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: picoclaw_prometheus
+    profiles:
+      - demo
+    networks:
+      - demo_net
+      - ui_net
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - mock-openrouter
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: picoclaw_grafana
+    profiles:
+      - demo
+    networks:
+      - demo_net
+      - ui_net
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - loki
+      - prometheus
+
 volumes:
   picoclaw-workspace:
+  mock-logs:
+
+networks:
+  demo_net:
+    internal: true
+  ui_net:
+    internal: false

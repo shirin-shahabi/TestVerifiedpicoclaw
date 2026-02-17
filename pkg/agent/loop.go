@@ -63,6 +63,12 @@ type processOptions struct {
 func createToolRegistry(workspace string, restrict bool, cfg *config.Config, msgBus *bus.MessageBus) *tools.ToolRegistry {
 	registry := tools.NewToolRegistry()
 
+	// Lockdown mode disables all tools to ensure the agent cannot access filesystem,
+	// shell, web, or device interfaces. Intended for mock-only demo environments.
+	if os.Getenv("PICOCLAW_LOCKDOWN") == "1" {
+		return registry
+	}
+
 	// File system tools
 	registry.Register(tools.NewReadFileTool(workspace, restrict))
 	registry.Register(tools.NewWriteFileTool(workspace, restrict))
@@ -113,19 +119,22 @@ func NewAgentLoop(cfg *config.Config, msgBus *bus.MessageBus, provider providers
 	// Create tool registry for main agent
 	toolsRegistry := createToolRegistry(workspace, restrict, cfg, msgBus)
 
-	// Create subagent manager with its own tool registry
-	subagentManager := tools.NewSubagentManager(provider, cfg.Agents.Defaults.Model, workspace, msgBus)
-	subagentTools := createToolRegistry(workspace, restrict, cfg, msgBus)
-	// Subagent doesn't need spawn/subagent tools to avoid recursion
-	subagentManager.SetTools(subagentTools)
+	// Subagents are disabled in lockdown mode.
+	if os.Getenv("PICOCLAW_LOCKDOWN") != "1" {
+		// Create subagent manager with its own tool registry
+		subagentManager := tools.NewSubagentManager(provider, cfg.Agents.Defaults.Model, workspace, msgBus)
+		subagentTools := createToolRegistry(workspace, restrict, cfg, msgBus)
+		// Subagent doesn't need spawn/subagent tools to avoid recursion
+		subagentManager.SetTools(subagentTools)
 
-	// Register spawn tool (for main agent)
-	spawnTool := tools.NewSpawnTool(subagentManager)
-	toolsRegistry.Register(spawnTool)
+		// Register spawn tool (for main agent)
+		spawnTool := tools.NewSpawnTool(subagentManager)
+		toolsRegistry.Register(spawnTool)
 
-	// Register subagent tool (synchronous execution)
-	subagentTool := tools.NewSubagentTool(subagentManager)
-	toolsRegistry.Register(subagentTool)
+		// Register subagent tool (synchronous execution)
+		subagentTool := tools.NewSubagentTool(subagentManager)
+		toolsRegistry.Register(subagentTool)
+	}
 
 	sessionsManager := session.NewSessionManager(filepath.Join(workspace, "sessions"))
 

@@ -1,0 +1,28 @@
+{
+  "agents": {
+    "defaults": {
+      "workspace": "~/.picoclaw/workspace",
+      "restrict_to_workspace": true,
+      "provider": "openrouter",
+      "model": "openrouter/auto",
+      "max_tokens": 2048,
+      "temperature": 0.2,
+      "max_tool_iterations": 1
+    }
+  },
+  "providers": {
+    "openrouter": {
+      "api_key": "mock",
+      "api_base": "http://mock-openrouter:8080/api/v1"
+    }
+  },
+  "tools": {
+    "web": {
+      "brave": { "enabled": false, "api_key": "", "max_results": 0 },
+      "duckduckgo": { "enabled": false, "max_results": 0 }
+    }
+  },
+  "heartbeat": { "enabled": false, "interval": 60 },
+  "devices": { "enabled": false, "monitor_usb": false },
+  "gateway": { "host": "0.0.0.0", "port": 18790 }
+}

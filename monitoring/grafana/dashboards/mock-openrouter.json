@@ -1,0 +1,72 @@
+{
+  "title": "Mock OpenRouter Demo",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "type": "table",
+      "title": "Requests (Table)",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
+      "datasource": "Loki",
+      "targets": [
+        {
+          "expr": "{job=\"mock_openrouter\"}",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "line",
+            "format": "json",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "labels": true,
+              "line": true
+            },
+            "indexByName": {
+              "timestamp": 0,
+              "request_id": 1,
+              "model": 2,
+              "detection_type": 3,
+              "prompt_hash_sha256": 4,
+              "latency_ms": 5,
+              "status": 6
+            }
+          }
+        }
+      ],
+      "options": { "showHeader": true }
+    },
+    {
+      "type": "timeseries",
+      "title": "Request Rate by Detection Type",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "expr": "sum(rate(mock_openrouter_requests_total[5m])) by (detection_type)",
+          "legendFormat": "{{detection_type}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency P95",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(mock_openrouter_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95_seconds"
+        }
+      ]
+    }
+  ]
+}
